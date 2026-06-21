@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Store Pro + More Products</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial;}
+body{background:#f2f2f2;transition:0.3s;}
+
+.dark{background:#121212;color:white;}
+.dark .box{background:#1e1e1e;color:white;}
+
+.page{display:none;padding:20px;}
+.active{display:block;}
+
+header{
+background:#222;
+color:white;
+padding:15px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.box{
+background:white;
+padding:15px;
+border-radius:10px;
+}
+
+.container{display:flex;gap:20px;flex-wrap:wrap;}
+
+.products,.cart{
+flex:1;
+min-width:300px;
+}
+
+.product{
+display:flex;
+gap:10px;
+border-bottom:1px solid #ddd;
+padding:10px 0;
+}
+
+.product img{
+width:110px;
+height:140px;
+object-fit:cover;
+border-radius:8px;
+cursor:pointer;
+}
+
+button{
+padding:6px 10px;
+border:none;
+border-radius:5px;
+cursor:pointer;
+margin:2px;
+}
+
+.add{background:green;color:white;}
+.blue{background:blue;color:white;}
+.gray{background:#ccc;}
+
+.cart-item{
+display:flex;
+justify-content:space-between;
+margin:10px 0;
+}
+
+input,select{
+width:100%;
+padding:8px;
+margin:5px 0;
+}
+
+#toast{
+position:fixed;
+bottom:20px;
+right:20px;
+background:black;
+color:white;
+padding:10px;
+display:none;
+border-radius:5px;
+}
+
+.detail-img{
+width:250px;
+height:320px;
+object-fit:cover;
+margin:auto;
+display:block;
+border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>🛍 My Online Mini Store</h2>
+<div>
+Cart: <span id="cartCount">0</span>
+<button onclick="toggleDark()">🌙</button>
+<button onclick="logout()">Logout</button>
+</div>
+</header>
+
+<!-- HOME -->
+<div id="home" class="page active box">
+<h1>Welcome to Store 🛍️</h1>
+<button class="blue" onclick="show('login')">Get Started</button>
+</div>
+
+<!-- LOGIN -->
+<div id="login" class="page box">
+<h2>Login</h2>
+<input id="user" placeholder="Username">
+<input id="pass" type="password" placeholder="Password">
+<button class="blue" onclick="login()">Login</button>
+<p id="err" style="color:red"></p>
+</div>
+
+<!-- STORE -->
+<div id="store" class="page">
+
+<input placeholder="Search..." onkeyup="search(this.value)">
+<select onchange="filter(this.value)">
+<option value="all">All</option>
+<option value="Jewellery">Jewellery</option>
+<option value="Beauty">Beauty</option>
+<option value="Clothing">Clothing</option>
+</select>
+
+<div class="container">
+
+<div class="products box" id="productList"></div>
+
+<div class="cart box">
+<h3>Cart</h3>
+<div id="cartBox"></div>
+<h3>Total ₹<span id="total">0</span></h3>
+
+<button class="blue" onclick="placeOrder()">Order</button>
+<button class="gray" onclick="clearCart()">Clear</button>
+<button onclick="showOrders()">Orders</button>
+
+<div id="orders"></div>
+</div>
+
+</div>
+</div>
+
+<!-- PRODUCT PAGE -->
+<div id="productPage" class="page box">
+<button onclick="show('store')">⬅ Back</button>
+<img id="dImg" class="detail-img">
+<h2 id="dName"></h2>
+<h3 id="dPrice"></h3>
+<p id="dDesc"></p>
+<p id="dRating"></p>
+
+<select id="rateValue">
+<option value="5">5 ⭐</option>
+<option value="4">4 ⭐</option>
+<option value="3">3 ⭐</option>
+<option value="2">2 ⭐</option>
+<option value="1">1 ⭐</option>
+</select>
+
+<button class="blue" onclick="rateProduct()">Rate</button>
+<button class="add" id="dAdd">Add To Cart</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+
+let cart = {};
+let ratings = JSON.parse(localStorage.getItem("ratings") || "{}");
+
+// STOCK
+let stock = {
+"Bracelet":10,
+"Earrings":5,
+"Lipstick":15,
+"Kurti":8,
+"Watch":6,
+"Bag":7,
+"Perfume":10,
+"Shoes":12,
+"kurtiset":5,
+"Bindi":5,
+"mensbraclet":6,
+"nosepin":8,
+"venkiring":2
+};
+
+// PRODUCTS (8 ITEMS ADDED)
+let products = {
+"Bracelet":{price:700,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/braclet.webp",cat:"Jewellery",desc:"Premium bracelet"},
+"Earrings":{price:2000,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/ear.webp",cat:"Jewellery",desc:"Elegant earrings"},
+"Lipstick":{price:500,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/lipstick.webp",cat:"Beauty",desc:"Long lasting lipstick"},
+"Kurti":{price:500,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/krtset.webp",cat:"Clothing",desc:"Stylish kurti"},
+"Watch":{price:1500,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/watch.webp",cat:"Jewellery",desc:"Luxury watch"},
+"Bag":{price:1200,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/bag.webp",cat:"Clothing",desc:"Trendy handbag"},
+"Perfume":{price:900,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/perfume.webp",cat:"Beauty",desc:"Long lasting fragrance"},
+"Shoes":{price:1800,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/shoe.webp",cat:"Clothing",desc:"Comfortable shoes"},
+"kurtiset":{price:2800,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/kurta.webp",cat:"Clothing",desc:"Comfortable kurtiset"},
+"Bindi":{price:100,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/bindi.jpg",cat:"Beauty",desc:"women beauty"},
+"mensbraclet":{price:250,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/bracltt.webp",cat:"beauty",desc:"mens fashion"},
+"nosepin":{price:200,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/nosepin.webp",cat:"beauty",desc:"women fashion"},
+"venkiring":{price:300,img:"file:///C:/Users/HP/OneDrive/Attachments/Desktop/images/rings.png",cat:"beauty",desc:"women fancy"}
+};
+
+// ⭐ RATING
+function getRating(name){
+let r = ratings[name];
+if(!r || r.length===0) return "⭐ No ratings";
+let avg = r.reduce((a,b)=>a+b,0)/r.length;
+return "⭐ "+avg.toFixed(1)+" ("+r.length+")";
+}
+
+// PAGE
+function show(id){
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+}
+
+// LOGIN
+function login(){
+let u=document.getElementById("user").value;
+let p=document.getElementById("pass").value;
+
+if(u==="admin" && p==="1234"){
+show("store");
+loadProducts();
+}else{
+document.getElementById("err").innerText="Wrong login";
+}
+}
+
+// LOGOUT
+function logout(){
+cart={};
+update();
+show("home");
+}
+
+// DARK MODE
+function toggleDark(){
+document.body.classList.toggle("dark");
+}
+
+// LOAD PRODUCTS
+function loadProducts(){
+let html="";
+for(let k in products){
+let p=products[k];
+
+html+=`
+<div class="product" data-cat="${p.cat}">
+<img src="${p.img}" onclick="openProduct('${k}')">
+<div>
+<h4>${k}</h4>
+<p>₹${p.price}</p>
+<p>${getRating(k)}</p>
+<p>Stock: ${stock[k]}</p>
+<button class="add" onclick="add('${k}')">Add</button>
+</div>
+</div>
+`;
+}
+document.getElementById("productList").innerHTML=html;
+}
+
+// OPEN PRODUCT
+function openProduct(name){
+let p=products[name];
+
+document.getElementById("dImg").src=p.img;
+document.getElementById("dName").innerText=name;
+document.getElementById("dPrice").innerText="₹"+p.price;
+document.getElementById("dDesc").innerText=p.desc;
+document.getElementById("dRating").innerText=getRating(name);
+
+document.getElementById("dAdd").onclick=()=>add(name);
+
+show("productPage");
+}
+
+// RATE
+function rateProduct(){
+let name=document.getElementById("dName").innerText;
+let val=parseInt(document.getElementById("rateValue").value);
+
+if(!ratings[name]) ratings[name]=[];
+
+ratings[name].push(val);
+localStorage.setItem("ratings",JSON.stringify(ratings));
+
+toast("Rated!");
+loadProducts();
+openProduct(name);
+}
+
+// CART
+function add(name){
+if(stock[name]<=0) return toast("Out of stock");
+
+stock[name]--;
+
+if(cart[name]) cart[name].qty++;
+else cart[name]={name,price:products[name].price,qty:1};
+
+update();
+toast("Added");
+}
+
+function update(){
+let box=document.getElementById("cartBox");
+box.innerHTML="";
+
+let total=0,count=0;
+
+for(let k in cart){
+let i=cart[k];
+
+total+=i.price*i.qty;
+count+=i.qty;
+
+box.innerHTML+=`
+<div class="cart-item">
+<span>${i.name} ₹${i.price} x ${i.qty}</span>
+<div>
+<button onclick="minus('${k}')">-</button>
+<button onclick="plus('${k}')">+</button>
+<button onclick="removeItem('${k}')">X</button>
+</div>
+</div>
+`;
+}
+
+document.getElementById("total").innerText=total;
+document.getElementById("cartCount").innerText=count;
+}
+
+function plus(name){
+if(stock[name]<=0) return toast("No stock");
+stock[name]--;
+cart[name].qty++;
+update();
+}
+
+function minus(name){
+cart[name].qty--;
+stock[name]++;
+if(cart[name].qty<=0) delete cart[name];
+update();
+}
+
+function removeItem(name){
+stock[name]+=cart[name].qty;
+delete cart[name];
+update();
+}
+
+function clearCart(){
+cart={};
+update();
+toast("Cleared");
+}
+
+function placeOrder(){
+let orders=JSON.parse(localStorage.getItem("orders")||"[]");
+
+orders.push({
+date:new Date().toLocaleString(),
+items:cart
+});
+
+localStorage.setItem("orders",JSON.stringify(orders));
+
+cart={};
+update();
+toast("Order placed");
+}
+
+function showOrders(){
+let orders=JSON.parse(localStorage.getItem("orders")||"[]");
+
+let html="<h3>Order History</h3>";
+
+orders.reverse().forEach(o=>{
+html+=`<div class="box"><b>${o.date}</b><ul>`;
+for(let k in o.items){
+let i=o.items[k];
+html+=`<li>${i.name} ₹${i.price} x ${i.qty}</li>`;
+}
+html+="</ul></div>";
+});
+
+document.getElementById("orders").innerHTML=html;
+}
+
+// SEARCH
+function search(v){
+document.querySelectorAll(".product").forEach(p=>{
+p.style.display=p.innerText.toLowerCase().includes(v.toLowerCase())?"flex":"none";
+});
+}
+
+// FILTER
+function filter(v){
+document.querySelectorAll(".product").forEach(p=>{
+p.style.display=(v==="all"||p.dataset.cat===v)?"flex":"none";
+});
+}
+
+// TOAST
+function toast(msg){
+let t=document.getElementById("toast");
+t.innerText=msg;
+t.style.display="block";
+setTimeout(()=>t.style.display="none",1500);
+}
+
+// INIT
+update();
+
+</script>
+
+</body>
+</html>
